@@ -41,8 +41,7 @@ private:
     Runner player_;
     std::vector<Runner> npcs_;
 
-    sf::Texture background_, ready_, victory_, playerMove_, playerDeath_;
-    sf::Texture npcMove_, npcDeath_, dollBack_, dollFront_;
+    sf::Texture background_, ready_, victory_, playerMove_, npcMove_, doll_;
     sf::Font font_;
     std::array<sf::SoundBuffer, 4> songBuffers_;
     sf::SoundBuffer backgroundBuffer_, readyBuffer_, gunBuffer_;

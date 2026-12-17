@@ -10,7 +10,6 @@ constexpr unsigned int height = 400;
 constexpr float gameDuration = 149.f;
 constexpr float playerSpeed = 160.f;
 constexpr float npcSpeed = 220.f;
-constexpr int frameSize = 100;
 constexpr std::array<float, 4> songDurations{{6.5f, 3.25f, 1.625f, 1.f}};
 
 template <typename Resource>
@@ -29,12 +28,9 @@ Game::Game(const std::string& assetDirectory)
     load(ready_, assets, "press.png");
     load(victory_, assets, "victory.png");
     load(playerMove_, assets, "mymove.png");
-    load(playerDeath_, assets, "mydeath.png");
     load(npcMove_, assets, "npcmove.png");
-    load(npcDeath_, assets, "npcdeath.png");
-    load(dollBack_, assets, "nonsee.png");
-    load(dollFront_, assets, "see.png");
-    load(font_, assets, "DS_DIGIB.ttf");
+    load(doll_, assets, "doll.png");
+    load(font_, assets, "PressStart2P-Regular.ttf");
     const std::array<const char*, 4> songNames{{"sou.wav", "sou2.wav", "sou4.wav", "sou8.wav"}};
     for (std::size_t i = 0; i < songs_.size(); ++i) {
         load(songBuffers_[i], assets, songNames[i]);
@@ -153,37 +149,60 @@ void Game::update(float elapsed) {
 }
 
 void Game::drawRunner(const Runner& runner, bool player) {
-    const sf::Texture& texture = player ? (runner.dead ? playerDeath_ : playerMove_)
-                                        : (runner.dead ? npcDeath_ : npcMove_);
+    const sf::Texture& texture = player ? playerMove_ : npcMove_;
     sf::Sprite sprite(texture);
-    const int frame = runner.dead ? std::min(static_cast<int>(runner.animationTime / 0.05f), 5)
-                                  : static_cast<int>(runner.animationTime / 0.05f) % 4;
-    sprite.setTextureRect(sf::IntRect(frame * frameSize, 0, frameSize, frameSize));
+    const int frame = runner.dead ? 0 : static_cast<int>(runner.animationTime / 0.12f) % 4;
+    const int frameWidth = static_cast<int>(texture.getSize().x / 4);
+    const int frameHeight = static_cast<int>(texture.getSize().y);
+    sprite.setTextureRect(sf::IntRect(frame * frameWidth, 0, frameWidth, frameHeight));
+    sprite.setScale(100.f / frameWidth, 100.f / frameHeight);
+    if (runner.dead) sprite.setColor(sf::Color(150, 150, 150));
     sprite.setPosition(runner.x, 300.f);
     window_.draw(sprite);
 }
 
 void Game::draw() {
     window_.clear();
-    if (screen_ == Screen::Ready) window_.draw(sf::Sprite(ready_));
-    else if (screen_ == Screen::Won) window_.draw(sf::Sprite(victory_));
+    if (screen_ == Screen::Ready || screen_ == Screen::Won) {
+        const auto& texture = screen_ == Screen::Ready ? ready_ : victory_;
+        sf::Sprite screen(texture);
+        screen.setScale(static_cast<float>(width) / texture.getSize().x,
+                        static_cast<float>(height) / texture.getSize().y);
+        window_.draw(screen);
+        sf::Text title(screen_ == Screen::Ready ? "RED LIGHT GREEN LIGHT" : "YOU WIN!", font_, 36);
+        title.setFillColor(sf::Color(43, 49, 71));
+        const auto bounds = title.getLocalBounds();
+        title.setPosition((width - bounds.width) / 2.f, 100.f);
+        window_.draw(title);
+        sf::Text prompt("PRESS SPACE", font_, 20);
+        prompt.setFillColor(sf::Color(43, 49, 71));
+        prompt.setPosition((width - prompt.getLocalBounds().width) / 2.f, 180.f);
+        window_.draw(prompt);
+    }
     else {
-        window_.draw(sf::Sprite(background_));
+        sf::Sprite background(background_);
+        background.setScale(static_cast<float>(width) / background_.getSize().x,
+                            static_cast<float>(height) / background_.getSize().y);
+        window_.draw(background);
         sf::RectangleShape ground(sf::Vector2f(static_cast<float>(width), 10.f));
         ground.setPosition(0.f, 390.f);
         ground.setFillColor(sf::Color::Yellow);
         window_.draw(ground);
-        sf::Text timer("Time : " + std::to_string(std::max(0, static_cast<int>(gameDuration - gameTime_ + 0.999f))), font_, 60);
+        sf::Text timer("Time : " + std::to_string(std::max(0, static_cast<int>(gameDuration - gameTime_ + 0.999f))), font_, 28);
         timer.setPosition(500.f, 100.f);
         timer.setFillColor(sf::Color::Black);
         window_.draw(timer);
-        sf::Sprite doll(dollState_ == DollState::Watching ? dollFront_ : dollBack_);
+        sf::Sprite doll(doll_);
+        const int dollWidth = static_cast<int>(doll_.getSize().x / 2);
+        const int dollHeight = static_cast<int>(doll_.getSize().y);
+        doll.setTextureRect(sf::IntRect(dollState_ == DollState::Watching ? dollWidth : 0, 0, dollWidth, dollHeight));
+        doll.setScale(150.f / dollWidth, 240.f / dollHeight);
         doll.setPosition(1300.f, 30.f);
         window_.draw(doll);
         for (const auto& npc : npcs_) drawRunner(npc, false);
         drawRunner(player_, true);
         if (screen_ == Screen::Lost) {
-            sf::Text message("Game Over - Press Space", font_, 40);
+            sf::Text message("Game Over - Press Space", font_, 24);
             message.setPosition(400.f, 180.f);
             message.setFillColor(sf::Color::Red);
             window_.draw(message);
